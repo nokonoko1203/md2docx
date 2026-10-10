@@ -96,7 +96,73 @@ fn parse_equal_markup(inlines: Vec<Inline>) -> Vec<Inline> {
         output.append(&mut children);
     }
 
+    promote_soft_breaks_around_equal_markup(&mut output, false);
     output
+}
+
+/// CommonMark treats a single source newline as a soft break. Keep that
+/// behavior for ordinary prose, but preserve a newline that belongs to or
+/// borders `==...==` markup. The equal syntax is commonly used as a
+/// line-level visual label, so replacing that boundary with a space joins two
+/// visually distinct source lines in the generated document.
+fn promote_soft_breaks_around_equal_markup(inlines: &mut [Inline], inside_equal: bool) {
+    for inline in inlines.iter_mut() {
+        match inline {
+            Inline::Bold(children) | Inline::Italic(children) => {
+                promote_soft_breaks_around_equal_markup(children, inside_equal);
+            }
+            Inline::Equal(children) => {
+                promote_soft_breaks_around_equal_markup(children, true);
+            }
+            Inline::Link { text, .. } => {
+                promote_soft_breaks_around_equal_markup(text, inside_equal);
+            }
+            Inline::Text(_) | Inline::Code(_) | Inline::SoftBreak | Inline::HardBreak => {}
+        }
+    }
+
+    let promote: Vec<bool> = inlines
+        .iter()
+        .enumerate()
+        .map(|(index, inline)| {
+            matches!(inline, Inline::SoftBreak)
+                && (inside_equal
+                    || previous_line_contains_equal_markup(&inlines[..index])
+                    || next_line_contains_equal_markup(&inlines[index + 1..]))
+        })
+        .collect();
+
+    for (inline, should_promote) in inlines.iter_mut().zip(promote) {
+        if should_promote {
+            *inline = Inline::HardBreak;
+        }
+    }
+}
+
+fn previous_line_contains_equal_markup(inlines: &[Inline]) -> bool {
+    inlines
+        .iter()
+        .rev()
+        .take_while(|inline| !matches!(inline, Inline::SoftBreak | Inline::HardBreak))
+        .any(contains_equal_markup)
+}
+
+fn next_line_contains_equal_markup(inlines: &[Inline]) -> bool {
+    inlines
+        .iter()
+        .take_while(|inline| !matches!(inline, Inline::SoftBreak | Inline::HardBreak))
+        .any(contains_equal_markup)
+}
+
+fn contains_equal_markup(inline: &Inline) -> bool {
+    match inline {
+        Inline::Equal(_) => true,
+        Inline::Bold(children) | Inline::Italic(children) => {
+            children.iter().any(contains_equal_markup)
+        }
+        Inline::Link { text, .. } => text.iter().any(contains_equal_markup),
+        Inline::Text(_) | Inline::Code(_) | Inline::SoftBreak | Inline::HardBreak => false,
+    }
 }
 
 fn push_equal_inline(
@@ -590,6 +656,49 @@ mod tests {
             other => panic!("unexpected inline: {other:?}"),
         }
         assert!(matches!(&content[2], Inline::Text(text) if text == " after"));
+    }
+
+    #[test]
+    fn preserves_source_newline_after_equal_markup() {
+        let blocks = parse_markdown("==🔑==**キーワード**\nnext line", true).unwrap();
+        let content = match &blocks[0] {
+            Block::Paragraph { content } => content,
+            other => panic!("unexpected block: {other:?}"),
+        };
+
+        assert!(matches!(&content[0], Inline::Equal(_)));
+        assert!(matches!(&content[1], Inline::Bold(_)));
+        assert!(matches!(&content[2], Inline::HardBreak));
+        assert!(matches!(&content[3], Inline::Text(text) if text == "next line"));
+    }
+
+    #[test]
+    fn preserves_source_newline_inside_equal_markup() {
+        let blocks = parse_markdown("==first line\nsecond line==", true).unwrap();
+        let content = match &blocks[0] {
+            Block::Paragraph { content } => content,
+            other => panic!("unexpected block: {other:?}"),
+        };
+
+        match &content[0] {
+            Inline::Equal(children) => {
+                assert!(matches!(&children[0], Inline::Text(text) if text == "first line"));
+                assert!(matches!(&children[1], Inline::HardBreak));
+                assert!(matches!(&children[2], Inline::Text(text) if text == "second line"));
+            }
+            other => panic!("unexpected inline: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn keeps_ordinary_source_newline_as_soft_break() {
+        let blocks = parse_markdown("first line\nsecond line", true).unwrap();
+        let content = match &blocks[0] {
+            Block::Paragraph { content } => content,
+            other => panic!("unexpected block: {other:?}"),
+        };
+
+        assert!(matches!(&content[1], Inline::SoftBreak));
     }
 
     #[test]

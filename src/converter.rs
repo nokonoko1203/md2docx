@@ -870,6 +870,20 @@ mod tests {
     }
 
     #[test]
+    fn converts_newline_after_equal_markup_to_word_line_break() {
+        let mut config = Config::default();
+        config.equal.enabled = true;
+        let blocks =
+            crate::parser::parse_markdown("==🔑==**キーワード**\nnext line", config.equal.enabled)
+                .unwrap();
+
+        let docx = convert_to_docx(&blocks, &config, Path::new(".")).unwrap();
+        let xml = String::from_utf8(docx.document.build()).unwrap();
+
+        assert!(xml.contains(r#"<w:br w:type="textWrapping" />"#));
+    }
+
+    #[test]
     fn converts_inline_link_to_word_hyperlink() {
         let blocks = vec![Block::Paragraph {
             content: vec![Inline::Link {
