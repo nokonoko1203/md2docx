@@ -494,26 +494,48 @@ impl<'a> ConvertContext<'a> {
         docx.add_table(table)
     }
 
-    fn convert_code_block(&self, docx: Docx, lang: Option<&str>, code: &str) -> Docx {
-        let _ = lang;
-        // コードブロックはそのまま等幅フォントで表示
+    fn convert_code_block(&self, mut docx: Docx, _lang: Option<&str>, code: &str) -> Docx {
+        use TableBorderPosition::{Bottom, Left, Right, Top};
+
+        let mut lines = code.lines();
+        let Some(first_line) = lines.next() else {
+            return docx;
+        };
+
         let fonts = RunFonts::new()
             .ascii("Courier New")
             .hi_ansi("Courier New")
             .east_asia("ＭＳ ゴシック")
             .cs("Courier New");
-
-        let mut d = docx;
-        for line in code.lines() {
-            let run = Run::new()
-                .add_text(line)
-                .size(styles::pt_to_half_point(9.0))
-                .fonts(fonts.clone());
-
-            let para = Paragraph::new().add_run(run);
-            d = d.add_paragraph(para);
+        let mut run = Run::new()
+            .fonts(fonts)
+            .size(styles::pt_to_half_point(7.5))
+            .add_text(first_line);
+        for line in lines {
+            run = run.add_break(BreakType::TextWrapping).add_text(line);
         }
-        d
+
+        // 表番号を付けず、ブロック全体を本文幅の1セルに収める。
+        let grid = build_table_grid(1, &self.config.page);
+        let cell = TableCell::new()
+            .width(grid[0], WidthType::Dxa)
+            .shading(Shading::new().fill("F5F5F5"))
+            .add_paragraph(Paragraph::new().align(AlignmentType::Left).add_run(run));
+        let mut table = Table::without_borders(vec![TableRow::new(vec![cell])])
+            .align(TableAlignmentType::Center)
+            .layout(TableLayoutType::Fixed)
+            .width(TABLE_WIDTH_PCT, WidthType::Pct)
+            .set_grid(grid)
+            .margins(TableCellMargins::new().margin(20, 100, 20, 100));
+        for side in [Top, Left, Bottom, Right] {
+            table = table.set_border(TableBorder::new(side).size(4).color("000000"));
+        }
+
+        // Wordで隣り合う表が結合されないよう、間に短い段落を入れる。
+        if matches!(docx.document.children.last(), Some(DocumentChild::Table(_))) {
+            docx = docx.add_paragraph(Paragraph::new().size(styles::pt_to_half_point(4.0)));
+        }
+        docx.add_table(table)
     }
 
     fn convert_image(&mut self, docx: Docx, alt: &str, path: &str) -> Docx {
