@@ -10,6 +10,8 @@ pub fn parse_markdown(input: &str) -> Result<Vec<Block>> {
     options.insert(Options::ENABLE_TABLES);
     options.insert(Options::ENABLE_STRIKETHROUGH);
     options.insert(Options::ENABLE_TASKLISTS);
+    // `**東京（…）**に`のように、約物と和文文字に挟まれた`**`も強調として扱う
+    options.insert(Options::ENABLE_CJK_FRIENDLY_EMPHASIS);
 
     let parser = Parser::new_ext(input, options);
     let events: Vec<Event> = parser.collect();
