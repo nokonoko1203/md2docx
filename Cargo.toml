@@ -8,7 +8,8 @@ name = "mdd"
 path = "src/main.rs"
 
 [dependencies]
-pulldown-cmark = { version = "0.12", features = ["simd"] }
+# ENABLE_CJK_FRIENDLY_EMPHASISがcrates.io未リリースのため、gitのコミットで固定する（0.13.6時点で未収録）
+pulldown-cmark = { git = "https://github.com/pulldown-cmark/pulldown-cmark", rev = "a9dc6d93641238c5256e6e7a6a6ed072483c6e5e", features = ["simd"] }
 docx-rs = "0.4"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
