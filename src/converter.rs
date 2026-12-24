@@ -410,7 +410,7 @@ impl<'a> ConvertContext<'a> {
                     .bold()
                     .fonts(caption_fonts.clone());
                 let seq_run = Run::new()
-                    .add_field_char(FieldCharType::Begin, true)
+                    .add_field_char(FieldCharType::Begin, false)
                     .add_instr_text(InstrText::Unsupported(" SEQ Table \\* ARABIC ".to_string()))
                     .add_field_char(FieldCharType::Separate, false)
                     .add_text(&table_number)
@@ -603,7 +603,7 @@ impl<'a> ConvertContext<'a> {
                     .size(body_size)
                     .fonts(caption_fonts.clone());
                 let seq_run = Run::new()
-                    .add_field_char(FieldCharType::Begin, true)
+                    .add_field_char(FieldCharType::Begin, false)
                     .add_instr_text(InstrText::Unsupported(
                         " SEQ Figure \\* ARABIC ".to_string(),
                     ))
