@@ -238,6 +238,9 @@ pub struct NumberingConfig {
     pub figure_format: String,
     #[serde(default = "default_table_format")]
     pub table_format: String,
+    /// false のとき見出しに自動番号を付けない（手入力の番号は原文のまま残す）
+    #[serde(default = "default_headings")]
+    pub headings: bool,
 }
 
 fn default_figure_format() -> String {
@@ -246,12 +249,16 @@ fn default_figure_format() -> String {
 fn default_table_format() -> String {
     "sequential".to_string()
 }
+fn default_headings() -> bool {
+    true
+}
 
 impl Default for NumberingConfig {
     fn default() -> Self {
         Self {
             figure_format: default_figure_format(),
             table_format: default_table_format(),
+            headings: default_headings(),
         }
     }
 }

@@ -41,6 +41,9 @@ const HEADING2_AFTER_PT: f64 = 8.0;
 /// - AbstractNumbering (id=8): 見出し番号 Level 0-3
 /// - Numbering (id=2): abstractNumId=8
 pub fn setup_document_styles(docx: Docx, config: &Config) -> Docx {
+    // false のときは見出しスタイルに番号を関連付けず、見出し用の番号定義も出力しない
+    let numbered = config.numbering.headings;
+
     // --- docDefaults ---
     // テーマファイルを生成できないため、実フォント名を直接指定
     let default_fonts = RunFonts::new()
@@ -93,9 +96,11 @@ pub fn setup_document_styles(docx: Docx, config: &Config) -> Docx {
         )
         .outline_lvl(0);
     // sample.docx 準拠: numId のみ（ilvl は省略 → デフォルト 0）
-    heading1_style.paragraph_property = heading1_style
-        .paragraph_property
-        .numbering_property(NumberingProperty::new().id(NumberingId::new(HEADING_NUM_ID)));
+    if numbered {
+        heading1_style.paragraph_property = heading1_style
+            .paragraph_property
+            .numbering_property(NumberingProperty::new().id(NumberingId::new(HEADING_NUM_ID)));
+    }
 
     // --- 見出し2 (id="2") ---
     // basedOn=見出し1("1"), next=Normal("a")
@@ -114,7 +119,7 @@ pub fn setup_document_styles(docx: Docx, config: &Config) -> Docx {
         )
         .outline_lvl(1);
     // sample.docx 準拠: ilvl のみ（numId は basedOn=heading1 から継承）
-    {
+    if numbered {
         let mut np = NumberingProperty::new();
         np.level = Some(IndentLevel::new(1));
         heading2_style.paragraph_property =
@@ -140,9 +145,11 @@ pub fn setup_document_styles(docx: Docx, config: &Config) -> Docx {
         .bold()
         .fonts(heading3_fonts)
         .outline_lvl(2);
-    heading3_style.paragraph_property = heading3_style
-        .paragraph_property
-        .numbering(NumberingId::new(HEADING_NUM_ID), IndentLevel::new(2));
+    if numbered {
+        heading3_style.paragraph_property = heading3_style
+            .paragraph_property
+            .numbering(NumberingId::new(HEADING_NUM_ID), IndentLevel::new(2));
+    }
 
     // --- 見出し4 (id="4") ---
     // basedOn=Normal("a"), next=Normal("a")
@@ -166,9 +173,11 @@ pub fn setup_document_styles(docx: Docx, config: &Config) -> Docx {
             None,
         )
         .outline_lvl(3);
-    heading4_style.paragraph_property = heading4_style
-        .paragraph_property
-        .numbering(NumberingId::new(HEADING_NUM_ID), IndentLevel::new(3));
+    if numbered {
+        heading4_style.paragraph_property = heading4_style
+            .paragraph_property
+            .numbering(NumberingId::new(HEADING_NUM_ID), IndentLevel::new(3));
+    }
 
     // --- 見出し5 (id="5") ---
     // basedOn=Normal, next=Normal
@@ -184,9 +193,11 @@ pub fn setup_document_styles(docx: Docx, config: &Config) -> Docx {
         .bold()
         .fonts(heading5_fonts)
         .outline_lvl(4);
-    heading5_style.paragraph_property = heading5_style
-        .paragraph_property
-        .numbering(NumberingId::new(HEADING_NUM_ID), IndentLevel::new(4));
+    if numbered {
+        heading5_style.paragraph_property = heading5_style
+            .paragraph_property
+            .numbering(NumberingId::new(HEADING_NUM_ID), IndentLevel::new(4));
+    }
 
     // --- 見出し番号定義 (abstractNumId=8, numId=2) ---
     let mut abstract_numbering = AbstractNumbering::new(HEADING_ABSTRACT_NUM_ID)
@@ -389,17 +400,21 @@ pub fn setup_document_styles(docx: Docx, config: &Config) -> Docx {
         .name("Bullet List")
         .based_on("Normal");
 
-    docx.add_style(normal_style)
+    let mut docx = docx
+        .add_style(normal_style)
         .add_style(body_text_style)
         .add_style(heading1_style)
         .add_style(heading2_style)
         .add_style(heading3_style)
         .add_style(heading4_style)
         .add_style(heading5_style)
-        .add_style(bullet_style)
-        .add_abstract_numbering(abstract_numbering)
-        .add_abstract_numbering(bullet_abstract)
-        .add_numbering(numbering)
+        .add_style(bullet_style);
+    if numbered {
+        docx = docx
+            .add_abstract_numbering(abstract_numbering)
+            .add_numbering(numbering);
+    }
+    docx.add_abstract_numbering(bullet_abstract)
         .add_numbering(bullet_numbering)
 }
 
