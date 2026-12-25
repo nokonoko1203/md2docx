@@ -25,6 +25,7 @@ use crate::config::Config;
   mdd document.md -o report.docx           出力先を指定
   mdd document.md -c mdd.toml              設定ファイルを指定
   mdd document.md -o out.docx -c my.toml   両方指定
+  mdd document.md --no-heading-numbering   見出しを自動採番しない
 
 設定ファイル (TOML):
   省略時はデフォルト値が使われます。全項目省略可能。
@@ -82,6 +83,7 @@ use crate::config::Config;
   [numbering]
   figure_format = \"sequential\"   # 図番号の形式（sequential / chapter）
   table_format  = \"sequential\"   # 表番号の形式（sequential / chapter）
+  headings      = true           # 見出しの自動採番（false で無効。--no-heading-numbering が優先）
 
 対応する Markdown 要素:
   見出し (H1-H5, 自動採番)    段落                  箇条書き (ネスト対応)
@@ -100,17 +102,24 @@ struct Cli {
     /// 設定ファイルパス (TOML) [省略時: デフォルト設定]
     #[arg(short, long, value_name = "FILE")]
     config: Option<PathBuf>,
+
+    /// 見出しを自動採番しない（設定ファイルの [numbering] headings より優先）
+    #[arg(long)]
+    no_heading_numbering: bool,
 }
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
 
     // 設定ファイルの読み込み
-    let config = match &cli.config {
+    let mut config = match &cli.config {
         Some(path) => Config::load(path)
             .with_context(|| format!("設定ファイルの読み込みに失敗: {}", path.display()))?,
         None => Config::default(),
     };
+    if cli.no_heading_numbering {
+        config.numbering.headings = false;
+    }
 
     // 入力ファイルの読み込み
     let input_path = &cli.input;

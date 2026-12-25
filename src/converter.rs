@@ -117,9 +117,14 @@ impl<'a> ConvertContext<'a> {
             self.table_in_chapter = 0;
         }
 
-        // テキストから既存の番号部分を除去
+        // 自動採番する場合だけ、Word の番号と重ならないよう手入力の番号を除去する
         let plain_text: String = content.iter().map(|i| i.to_plain_text()).collect();
-        let display_text = self.heading_mgr.strip_number(level, plain_text.trim());
+        let numbered = self.config.numbering.headings;
+        let display_text = if numbered {
+            self.heading_mgr.strip_number(level, plain_text.trim())
+        } else {
+            plain_text.trim().to_string()
+        };
 
         // Run はテキストのみ（フォント・サイズ・boldはスタイルが担当）
         let run = Run::new().add_text(&display_text);
@@ -127,15 +132,16 @@ impl<'a> ConvertContext<'a> {
         // スタイル ID: 見出し1="1", 見出し2="2", ...
         let style_id = level.to_string();
 
-        // 段落にスタイルと numbering を適用
-        let para = Paragraph::new()
+        let mut para = Paragraph::new()
             .add_run(run)
             .style(&style_id)
-            .numbering(
+            .keep_next(true);
+        if numbered {
+            para = para.numbering(
                 NumberingId::new(styles::HEADING_NUM_ID),
                 IndentLevel::new((level as usize).saturating_sub(1)),
-            )
-            .keep_next(true);
+            );
+        }
 
         docx.add_paragraph(para)
     }
